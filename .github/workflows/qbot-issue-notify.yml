@@ -13,10 +13,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Forward issue event to QBot webhook
-        env:
-          PAYLOAD: ${{ toJSON(github.event) }}
         run: |
-          printf '%s' "$PAYLOAD" | curl -sS --fail --max-time 30 -X POST \
+          set -uo pipefail
+          body_file=$(mktemp)
+          http_code=$(curl -sS --fail-with-body --max-time 30 -X POST \
             -H "Authorization: Bearer ${{ secrets.QBOT_WEBHOOK_TOKEN }}" \
             -H "Content-Type: application/json" \
-            -d @-
+            -d @"$GITHUB_EVENT_PATH" \
+            -o "$body_file" -w '%{http_code}' \
+            "https://openapi.qoder.sh/api/v1/forward-connector/qbot/webhooks/c6ebbc69-0580-4361-8db9-c4a92a71543b") || true
+          echo "HTTP status: ${http_code:-none}"
+          echo "Response body:"
+          cat "$body_file" 2>/dev/null || true
+          rm -f "$body_file"
+          if [ "$http_code" != "202" ]; then
+            echo "::error::QBot webhook returned HTTP ${http_code:-unknown}"
+            exit 1
+          fi
+          echo "Accepted (202)."
