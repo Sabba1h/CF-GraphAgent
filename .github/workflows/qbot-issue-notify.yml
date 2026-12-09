@@ -1,0 +1,22 @@
+name: QBot Issue Notify
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  forward:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Forward issue event to QBot webhook
+        env:
+          PAYLOAD: ${{ toJSON(github.event) }}
+        run: |
+          printf '%s' "$PAYLOAD" | curl -sS --fail --max-time 30 -X POST \
+            -H "Authorization: Bearer ${{ secrets.QBOT_WEBHOOK_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d @-
